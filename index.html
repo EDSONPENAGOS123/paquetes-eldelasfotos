@@ -301,13 +301,24 @@ const P = [
 const pesos = v => "$ " + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const regTotal = p => (p.reg || []).reduce((s, r) => s + (r[1] || 0), 0);
 const priceNum = s => parseInt(String(s).replace(/[^\d]/g, ""), 10) || 0;
-/* precios de grados desde el 1 de enero de 2027 (hora de Colombia); en local se prueba con ?fecha=2027-01-02T00:00:00-05:00 */
+/* grados: precios desde el 1 de enero y desde el 1 de septiembre de 2027 (hora de Colombia), y PROM 2027 desde enero.
+   En local se prueba con ?fecha=2027-01-02T00:00:00-05:00 o ?fecha=2027-09-02T00:00:00-05:00 */
 (() => {
   const f = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("fecha");
-  if ((f ? Date.parse(f) : Date.now()) < Date.parse("2027-01-01T00:00:00-05:00")) return;
-  const U = "https://eldelasfotoschimbitas.github.io/precios/pdf/2027-";
-  const N = {"Grado Digital": ["$ 85.000", "grado-digital"], "Grado con Impresiones": ["$ 105.000", "grado-con-impresiones"], "Grado con Retablo": ["$ 120.000", "grado-con-retablo"], "Grado Completo": ["$ 130.000", "grado-completo"], "Grado Completo Plus": ["$ 145.000", "grado-completo-plus"]};
-  P.forEach(p => { if (N[p.name]) { p.price = N[p.name][0]; p.pdf = U + N[p.name][1] + ".pdf?v=30"; } });
+  const hoy = f ? Date.parse(f) : Date.now();
+  if (hoy < Date.parse("2027-01-01T00:00:00-05:00")) return;
+  const sep = hoy >= Date.parse("2027-09-01T00:00:00-05:00");
+  const U = "https://eldelasfotoschimbitas.github.io/precios/pdf/2027-" + (sep ? "sep-" : "");
+  const N = {"Grado Digital": ["$ 85.000", "$ 95.000", "grado-digital"], "Grado con Impresiones": ["$ 105.000", "$ 115.000", "grado-con-impresiones"], "Grado con Retablo": ["$ 120.000", "$ 130.000", "grado-con-retablo"], "Grado Completo": ["$ 130.000", "$ 145.000", "grado-completo"], "Grado Completo Plus": ["$ 145.000", "$ 160.000", "grado-completo-plus"], "Grados Bucaramanga": ["$ 48.000", "$ 52.000", "grados-bucaramanga"]};
+  const BUC = {"$12.000": "$13.000", "$800.000": "$900.000", "17 estudiantes": "18 estudiantes"};
+  P.forEach(p => {
+    const n = N[p.name];
+    if (!n) return;
+    p.price = n[sep ? 1 : 0]; p.pdf = U + n[2] + ".pdf?v=32";
+    p.inc = p.inc.map(x => x.replace(/PROM 2026/g, "PROM 2027"));
+    if (sep && p.name === "Grados Bucaramanga") p.inc = p.inc.map(x => Object.keys(BUC).reduce((t, k) => t.replace(k, () => BUC[k]), x));
+  });
+  document.querySelectorAll('[data-cat="g4"] .nota').forEach(e => { e.textContent = e.textContent.replace(/PROM 2026/g, "PROM 2027"); });
 })();
 // grados: de menor a mayor con Bucaramanga al final; el resto de mayor a menor
 P.sort((a, b) => a.g.localeCompare(b.g) || (a.last ? 1 : 0) - (b.last ? 1 : 0) ||
